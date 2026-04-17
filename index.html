@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Daily Mood Tracker</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js & Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        :root {
+            --font-main: 'Inter', sans-serif;
+            --text-dark: #1f2937;
+            --text-muted: #6b7280;
+            --transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+            --bounce: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+            
+            --mood-excited: #fcd34d;
+            --mood-happy: #86efac;
+            --mood-neutral: #e5e7eb;
+            --mood-sad: #93c5fd;
+            --mood-tired: #c4b5fd;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background-color: #f5f3ff;
+            /* Soft mesh gradient */
+            background-image: 
+                radial-gradient(at 80% 0%, hsla(280, 100%, 88%, 1) 0px, transparent 50%),
+                radial-gradient(at 0% 50%, hsla(230, 90%, 88%, 1) 0px, transparent 50%),
+                radial-gradient(at 80% 100%, hsla(330, 100%, 88%, 1) 0px, transparent 50%),
+                radial-gradient(at 0% 0%, hsla(200, 100%, 88%, 1) 0px, transparent 50%);
+            background-attachment: fixed;
+            color: var(--text-dark);
+            min-height: 100vh;
+            padding: 40px 20px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        /* Glassmorphism Container */
+        .container {
+            background: rgba(255, 255, 255, 0.4);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.05), inset 0 0 0 1px rgba(255,255,255,0.3);
+            border-radius: 32px;
+            width: 100%;
+            max-width: 540px;
+            padding: 40px;
+            position: relative;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        .header-text h1 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            margin-bottom: 4px;
+        }
+
+        .header-text p {
+            font-size: 1rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        /* Sleek Segmented Controller */
+        .lang-segment {
+            display: inline-flex;
+            background: rgba(255, 255, 255, 0.5);
+            padding: 4px;
+            border-radius: 16px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);
+            border: 1px solid rgba(255,255,255,0.6);
+        }
+
+        .lang-btn {
+            border: none;
+            background: transparent;
+            font-family: inherit;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 6px 14px;
+            border-radius: 12px;
+            color: var(--text-muted);
+            transition: var(--transition);
+        }
+
+        .lang-btn.active, .lang-btn:hover {
+            background: #fff;
+            color: var(--text-dark);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        /* Mood Selection */
+        .mood-grid {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 30px;
+            margin-bottom: 20px;
+            gap: 10px;
+        }
+
+        .mood-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+            width: 80px;
+            outline: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .mood-circle {
+            background: rgba(255, 255, 255, 0.6);
+            border: 2px solid transparent;
+            border-radius: 50%;
+            width: 70px;
+            height: 70px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.2rem;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.03);
+            transition: var(--bounce);
+        }
+
+        .mood-item:hover .mood-circle {
+            transform: translateY(-8px) scale(1.1);
+            background: rgba(255, 255, 255, 0.9);
+            box-shadow: 0 12px 20px rgba(0,0,0,0.08);
+        }
+
+        /* Active states simulating Framer Motion pop */
+        .mood-item.selected .mood-circle {
+            transform: translateY(-12px) scale(1.2);
+            background: #fff;
+            border-color: #fff;
+            box-shadow: 0 15px 25px rgba(0,0,0,0.1);
+        }
+
+        .mood-item.excited.selected .mood-circle { border-color: var(--mood-excited); box-shadow: 0 15px 25px rgba(252, 211, 77, 0.4); }
+        .mood-item.happy.selected .mood-circle { border-color: var(--mood-happy); box-shadow: 0 15px 25px rgba(134, 239, 172, 0.4); }
+        .mood-item.neutral.selected .mood-circle { border-color: #d1d5db; box-shadow: 0 15px 25px rgba(209, 213, 219, 0.6); }
+        .mood-item.sad.selected .mood-circle { border-color: var(--mood-sad); box-shadow: 0 15px 25px rgba(147, 197, 253, 0.4); }
+        .mood-item.tired.selected .mood-circle { border-color: var(--mood-tired); box-shadow: 0 15px 25px rgba(196, 181, 253, 0.4); }
+
+        .mood-label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            transition: var(--transition);
+        }
+
+        .mood-item.selected .mood-label {
+            color: var(--text-dark);
+            transform: scale(1.05);
+        }
+
+        /* Dynamic Quote */
+        .quote-box {
+            margin-top: 25px;
+            padding: 16px;
+            border-radius: 16px;
+            background: rgba(255,255,255,0.45);
+            font-style: italic;
+            font-size: 0.95rem;
+            color: #4b5563;
+            text-align: center;
+            min-height: 54px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px dashed rgba(255,255,255,0.8);
+            transition: opacity 0.4s ease, transform 0.4s ease;
+            opacity: 0;
+            transform: translateY(10px);
+            pointer-events: none;
+        }
+
+        .quote-box.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Notes Section */
+        .notes-section {
+            margin-top: 25px;
+            transition: var(--transition);
+        }
+
+        .notes-area {
+            width: 100%;
+            height: 90px;
+            padding: 16px;
+            border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.7);
+            background: rgba(255, 255, 255, 0.4);
+            font-family: inherit;
+            font-size: 0.95rem;
+            color: var(--text-dark);
+            resize: none;
+            transition: var(--transition);
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.02);
+            line-height: 1.5;
+        }
+
+        .notes-area::placeholder {
+            color: #9ca3af;
+        }
+
+        .notes-area:focus {
+            outline: none;
+            background: rgba(255, 255, 255, 0.7);
+            border-color: #fff;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.02), 0 0 0 4px rgba(255,255,255,0.5);
+        }
+
+        /* Chart Section */
+        .chart-section {
+            margin-top: 35px;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 24px;
+            padding: 24px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.03);
+            border: 1px solid rgba(255,255,255,0.6);
+        }
+
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: var(--text-dark);
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 200px;
+            width: 100%;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        
+        <div class="header">
+            <div class="header-text">
+                <h1 data-i18n="title">Daily Mood Tracker</h1>
+                <p data-i18n="subtitle">How are you feeling today?</p>
+            </div>
+            <div class="lang-segment">
+                <button class="lang-btn" data-lang="en">EN</button>
+                <button class="lang-btn" data-lang="ru">RU</button>
+                <button class="lang-btn" data-lang="uz">UZ</button>
+            </div>
+        </div>
+
+        <div class="mood-grid">
+            <div class="mood-item excited" data-mood="excited">
+                <div class="mood-circle">🤩</div>
+                <span class="mood-label" data-i18n="excited">Excited</span>
+            </div>
+            <div class="mood-item happy" data-mood="happy">
+                <div class="mood-circle">😄</div>
+                <span class="mood-label" data-i18n="happy">Happy</span>
+            </div>
+            <div class="mood-item neutral" data-mood="neutral">
+                <div class="mood-circle">😐</div>
+                <span class="mood-label" data-i18n="neutral">Neutral</span>
+            </div>
+            <div class="mood-item sad" data-mood="sad">
+                <div class="mood-circle">😢</div>
+                <span class="mood-label" data-i18n="sad">Sad</span>
+            </div>
+            <div class="mood-item tired" data-mood="tired">
+                <div class="mood-circle">😴</div>
+                <span class="mood-label" data-i18n="tired">Tired</span>
+            </div>
+        </div>
+
+        <div class="quote-box" id="quote-box"></div>
+
+        <div class="notes-section">
+            <textarea class="notes-area" id="note-input" data-i18n-placeholder="notePlaceholder" placeholder="Why do you feel this way?"></textarea>
+        </div>
+
+        <div class="chart-section">
+            <div class="section-title" data-i18n="chartTitle">Weekly Trends</div>
+            <div class="chart-wrapper">
+                <canvas id="trendChart"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const translations = {
+            en: {
+                title: "Daily Mood Tracker",
+                subtitle: "How are you feeling today?",
+                excited: "Excited",
+                happy: "Happy",
+                neutral: "Neutral",
+                sad: "Sad",
+                tired: "Tired",
+                notePlaceholder: "Why do you feel this way? (Optional)",
+                chartTitle: "Weekly Trends",
+                quotes: {
+                    excited: "Channel this incredible energy into something amazing today!",
+                    happy: "Keep smiling, it looks absolutely great on you!",
+                    neutral: "A calm day is a good day. Enjoy finding your balance.",
+                    sad: "Be gentle with yourself. Rough days don't last forever.",
+                    tired: "Rest is just as productive. Don't forget to recharge."
+                }
+            },
+            ru: {
+                title: "Дневник Настроения",
+                subtitle: "Как вы себя чувствуете сегодня?",
+                excited: "В восторге",
+                happy: "Радостно",
+                neutral: "Нормально",
+                sad: "Грустно",
+                tired: "Устало",
+                notePlaceholder: "Почему вы себя так чувствуете? (Необязательно)",
+                chartTitle: "Недельные тренды",
+                quotes: {
+                    excited: "Направьте эту энергию на что-то просто невероятное сегодня!",
+                    happy: "Продолжайте улыбаться, вам это очень идет!",
+                    neutral: "Спокойный день – это тоже отлично. Наслаждайтесь балансом.",
+                    sad: "Будьте к себе добры. Трудные дни проходят.",
+                    tired: "Отдых – тоже продуктивность. Не забывайте восстанавливаться."
+                }
+            },
+            uz: {
+                title: "Kayfiyat Kundaligi",
+                subtitle: "Bugun o'zingizni qanday his qilyapsiz?",
+                excited: "Zo'r",
+                happy: "Xursand",
+                neutral: "O'rtacha",
+                sad: "Xafa",
+                tired: "Charchagan",
+                notePlaceholder: "Nima uchun bunday his qilyapsiz? (Ixtiyoriy)",
+                chartTitle: "Haftalik o'zgarishlar",
+                quotes: {
+                    excited: "Bugungi ajoyib ishlarga bu energiyani sarflang!",
+                    happy: "Tabassum qiling, bu sizga juda yarashadi!",
+                    neutral: "Sokin kun – yaxshi kun. O'z muvozanatingizni toping.",
+                    sad: "O'zingizga mehribon bo'ling. Qiyinchiliklar o'tkinchi.",
+                    tired: "Dam olish ham foydali. Kuch yig'ishni unutmang."
+                }
+            }
+        };
+
+        const moodScores = { excited: 5, happy: 4, neutral: 3, sad: 2, tired: 1 };
+        
+        let currentLang = localStorage.getItem('moodLang') || 'en';
+        let mainData = JSON.parse(localStorage.getItem('moodData')) || {}; 
+        
+        // Data Migration: Upgrade old simple string data to object-based data for notes support
+        for (let key in mainData) {
+            if (typeof mainData[key] === 'string') {
+                mainData[key] = { mood: mainData[key], note: "" };
+            }
+        }
+        // Save back if migrated
+        localStorage.setItem('moodData', JSON.stringify(mainData));
+
+        let chartInstance = null;
+
+        // -- Initialization & Core Logic --
+        
+        function setLanguage(lang) {
+            currentLang = lang;
+            localStorage.setItem('moodLang', lang);
+            
+            // Toggle active style
+            document.querySelectorAll('.lang-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.lang === lang);
+            });
+
+            // Update text translations
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (translations[lang][key]) el.textContent = translations[lang][key];
+            });
+
+            // Update placeholders
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-i18n-placeholder');
+                if (translations[lang][key]) el.setAttribute('placeholder', translations[lang][key]);
+            });
+
+            updateUI();
+            renderChart();
+        }
+
+        function getDateString(d = new Date()) {
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function triggerConfetti() {
+            confetti({
+                particleCount: 150,
+                spread: 80,
+                origin: { y: 0.6 },
+                colors: ['#fcd34d', '#86efac', '#38bdf8', '#f472b6']
+            });
+        }
+
+        function updateUI() {
+            const todayStr = getDateString();
+            const dailyRecord = mainData[todayStr] || { mood: null, note: "" };
+            const todayMood = dailyRecord.mood;
+
+            // Highlight mood buttons
+            document.querySelectorAll('.mood-item').forEach(item => {
+                item.classList.toggle('selected', item.dataset.mood === todayMood);
+            });
+
+            // Update Note Textarea
+            document.getElementById('note-input').value = dailyRecord.note;
+
+            // Update Dynamic Quote
+            const quoteBox = document.getElementById('quote-box');
+            if (todayMood) {
+                quoteBox.textContent = `"${translations[currentLang].quotes[todayMood]}"`;
+                quoteBox.classList.add('show');
+            } else {
+                quoteBox.classList.remove('show');
+            }
+        }
+
+        // -- Interactive Chart Logic --
+        function renderChart() {
+            const ctx = document.getElementById('trendChart').getContext('2d');
+            
+            const labels = [];
+            const dataPoints = [];
+            const targetDays = 7;
+
+            // Build last 7 days history
+            for (let i = targetDays - 1; i >= 0; i--) {
+                const d = new Date();
+                d.setDate(d.getDate() - i);
+                const ds = getDateString(d);
+                
+                // Format label (e.g. 'Mon', 'Вт')
+                labels.push(d.toLocaleDateString(currentLang, { weekday: 'short' }));
+                
+                // Get mood score or null
+                let rec = mainData[ds];
+                if (rec && rec.mood && moodScores[rec.mood]) {
+                    dataPoints.push(moodScores[rec.mood]);
+                } else {
+                    dataPoints.push(null);
+                }
+            }
+
+            if (chartInstance) {
+                chartInstance.destroy(); // Clear old chart
+            }
+
+            Chart.defaults.font.family = "'Inter', sans-serif";
+            
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Mood Level',
+                        data: dataPoints,
+                        borderColor: '#a78bfa',
+                        backgroundColor: 'rgba(167, 139, 250, 0.2)',
+                        pointBackgroundColor: '#fff',
+                        pointBorderColor: '#8b5cf6',
+                        pointBorderWidth: 2,
+                        pointRadius: 5,
+                        pointHoverRadius: 7,
+                        borderWidth: 3,
+                        tension: 0.4,
+                        fill: true,
+                        spanGaps: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const val = context.raw;
+                                    const mapping = { 5: '😄', 4: '😊', 3: '😐', 2: '😔', 1: '😫' }; 
+                                    return ` ${mapping[val] || ''} Level: ${val}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            min: 1,
+                            max: 5,
+                            ticks: { 
+                                stepSize: 1,
+                                callback: function(value) {
+                                    // Map y-axis numbers to emojis
+                                    return { 5: '🤩', 4: '😄', 3: '😐', 2: '😢', 1: '😴' }[value] || '';
+                                }
+                            },
+                            grid: { color: 'rgba(0,0,0,0.04)', drawBorder: false }
+                        },
+                        x: {
+                            grid: { display: false, drawBorder: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        // -- Event Listeners --
+
+        document.querySelectorAll('.lang-btn').forEach(btn => {
+            btn.addEventListener('click', () => setLanguage(btn.dataset.lang));
+        });
+
+        document.querySelectorAll('.mood-item').forEach(item => {
+            item.addEventListener('click', () => {
+                const mood = item.dataset.mood;
+                const todayStr = getDateString();
+                
+                if (!mainData[todayStr]) mainData[todayStr] = { mood: null, note: "" };
+                
+                const isNewMood = mainData[todayStr].mood !== mood;
+                mainData[todayStr].mood = mood;
+                
+                localStorage.setItem('moodData', JSON.stringify(mainData));
+                
+                updateUI();
+                renderChart();
+
+                if (isNewMood && (mood === 'excited' || mood === 'happy')) {
+                    triggerConfetti();
+                }
+            });
+        });
+
+        document.getElementById('note-input').addEventListener('input', (e) => {
+            const todayStr = getDateString();
+            if (!mainData[todayStr]) mainData[todayStr] = { mood: null, note: "" };
+            mainData[todayStr].note = e.target.value;
+            localStorage.setItem('moodData', JSON.stringify(mainData));
+        });
+
+        // Start
+        setLanguage(currentLang);
+
+    </script>
+</body>
+</html>
